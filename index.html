@@ -70,6 +70,14 @@ nav button.act{color:var(--green);font-weight:700}
 .sheet .list div{padding:6px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;font-size:13px}
 label.tog{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
 label.tog input{width:22px;height:22px}
+#p3d{position:fixed;inset:0 0 var(--nav) 0;z-index:1100;background:#c4e4fb}
+#c3d{width:100%;height:100%;display:block;touch-action:none}
+#h3d{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:64px;overflow:hidden;text-overflow:ellipsis}
+#b3d{position:absolute;right:10px;top:calc(8px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
+#load3d{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);background:rgba(0,0,0,.7);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700}
+#pad{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,58px);gap:6px}
+#pad button{border:none;border-radius:14px;background:rgba(255,255,255,.85);font-size:24px;box-shadow:0 2px 8px rgba(0,0,0,.2);touch-action:none;user-select:none;-webkit-user-select:none}
+#pad [data-k=f]{grid-column:2;grid-row:1}#pad [data-k=l]{grid-column:1;grid-row:2}#pad [data-k=b]{grid-column:2;grid-row:2}#pad [data-k=r]{grid-column:3;grid-row:2}
 </style>
 </head>
 <body>
@@ -101,6 +109,13 @@ label.tog input{width:22px;height:22px}
   <p class="small">地圖 © OpenStreetMap 貢獻者｜道路與里界資料：OpenStreetMap（ODbL）</p>
 </div>
 
+<div class="hidden" id="p3d"><canvas id="c3d"></canvas>
+  <div class="chip" id="h3d">📍 …</div>
+  <div id="b3d"><button class="fab" id="b3Compass" title="指南針">🧭</button><button class="fab" id="b3Reset" title="視角回正">↺</button></div>
+  <div id="load3d" class="hidden">🏗️ 建造街景中…</div>
+  <div id="pad" class="hidden"><button data-k="f">▲</button><button data-k="l">⟲</button><button data-k="b">▼</button><button data-k="r">⟳</button></div>
+</div>
+
 <div class="modal hidden" id="catch"><div class="cbox">
   <div class="cname" id="cName"></div><div id="cRar"></div>
   <div class="arena"><div class="ring" id="ring"></div><div class="mon" id="cMon"></div></div>
@@ -117,6 +132,7 @@ label.tog input{width:22px;height:22px}
 
 <nav>
   <button class="act" data-p="map"><b>🗺️</b>地圖</button>
+  <button data-p="p3d"><b>🎮</b>3D</button>
   <button data-p="pDex"><b>📖</b>圖鑑</button>
   <button data-p="pZone"><b>👣</b>踩點</button>
   <button data-p="pSet"><b>⚙️</b>設定</button>
@@ -380,7 +396,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ---------- 分頁 ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('act',x===b));
-  ['pDex','pZone','pSet'].forEach(p=>$('#'+p).classList.toggle('hidden',p!==b.dataset.p));
+  ['p3d','pDex','pZone','pSet'].forEach(p=>$('#'+p).classList.toggle('hidden',p!==b.dataset.p));
+  if(b.dataset.p==='p3d')enter3D();else exit3D();
   if(b.dataset.p==='pDex')renderDex();if(b.dataset.p==='pZone')renderZones();if(b.dataset.p==='pSet')renderSet();
   if(b.dataset.p==='map')setTimeout(()=>map.invalidateSize(),50);
 });
@@ -474,5 +491,6 @@ $('#bClear').onclick=async()=>{
   setInterval(()=>{refreshMons();pruneGone()},30000);
 })();
 </script>
+<script src="3d.js"></script>
 </body>
 </html>
