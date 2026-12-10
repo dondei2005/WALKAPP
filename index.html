@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="散步怪獸">
+<meta name="theme-color" content="#1b4332">
+<title>散步怪獸</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#f6f4ee;--ink:#1f2a24;--green:#2d6a4f;--g2:#52b788;--card:#fff;--muted:#6c757d;--nav:64px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+#map{position:fixed;inset:0 0 var(--nav) 0}
+.leaflet-tile-pane{filter:saturate(.3) brightness(1.06) contrast(.85)}
+#hud{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:1000;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.chip{background:rgba(255,255,255,.94);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.15);pointer-events:auto;white-space:nowrap}
+#zonechip{position:fixed;left:8px;bottom:calc(var(--nav) + 10px);z-index:1000;max-width:70%}
+#fabs{position:fixed;right:10px;bottom:calc(var(--nav) + 10px);z-index:1000;display:flex;flex-direction:column;gap:8px}
+.fab{width:46px;height:46px;border-radius:50%;border:none;background:#fff;font-size:21px;box-shadow:0 2px 10px rgba(0,0,0,.2);cursor:pointer}
+.fab.on{background:#ffe8a3}
+nav{position:fixed;left:0;right:0;bottom:0;height:var(--nav);background:#fff;display:flex;z-index:1200;box-shadow:0 -2px 10px rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:none;background:none;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+nav button b{font-size:22px;font-weight:400}
+nav button.act{color:var(--green);font-weight:700}
+.panel{position:fixed;inset:0 0 var(--nav) 0;background:var(--bg);z-index:1100;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 14px 24px}
+.panel h2{margin:4px 0 12px;font-size:20px}
+.hidden{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.dex{background:var(--card);border-radius:14px;padding:10px 6px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.08);border-top:4px solid #ccc;cursor:pointer}
+.dex .e{font-size:38px;line-height:1.2}
+.dex .n{font-size:13px;font-weight:700}
+.dex .c{font-size:11px;color:var(--muted)}
+.dex.unk .e{filter:brightness(0);opacity:.25}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.bar{height:10px;background:#e9ecef;border-radius:6px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--g2),var(--green))}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.small{font-size:12px;color:var(--muted)}
+.btn{border:none;border-radius:10px;padding:9px 14px;background:var(--green);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.btn.ghost{background:#e9ecef;color:var(--ink)}
+.btn.red{background:#c1121f}
+.roads{margin-top:8px;font-size:13px}
+.roads div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #e5e5e5}
+.mk{width:40px;height:40px;border-radius:50%;background:#fff;border:3px solid #999;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 2px 6px rgba(0,0,0,.3);animation:bob 2s ease-in-out infinite}
+.mk.far{opacity:.8;filter:grayscale(.3);transform:scale(.85)}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.me{width:20px;height:20px;border-radius:50%;background:#1d4ed8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(29,78,216,.25)}
+.me.sim{background:#e85d04;box-shadow:0 0 0 6px rgba(232,93,4,.25)}
+.pin{font-size:20px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px}
+.cbox{background:linear-gradient(#e0f2e9,#fff);border-radius:22px;width:100%;max-width:380px;padding:18px;text-align:center}
+.cname{font-size:20px;font-weight:800}
+.rar{display:inline-block;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;margin-top:4px}
+.arena{position:relative;height:220px;display:flex;align-items:center;justify-content:center}
+.ring{position:absolute;width:170px;height:170px;border-radius:50%;border:5px solid #40916c;animation:shrink 1.3s linear infinite}
+@keyframes shrink{0%{transform:scale(1.15);border-color:#e63946}55%{border-color:#f4a261}100%{transform:scale(.3);border-color:#2dc653}}
+.mon{font-size:86px;position:relative;z-index:2;animation:bob 1.6s ease-in-out infinite}
+.mon.shake{animation:shake .25s linear 3}
+@keyframes shake{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+.cmsg{min-height:24px;font-weight:700;margin:6px 0}
+.balls{font-size:20px;letter-spacing:2px;margin-bottom:10px}
+.cbtns{display:flex;gap:10px;justify-content:center}
+.cbtns .btn{flex:1;padding:13px;font-size:16px}
+#toast{position:fixed;left:50%;top:30%;transform:translateX(-50%);background:rgba(20,20,20,.88);color:#fff;padding:12px 18px;border-radius:12px;z-index:3000;font-weight:700;text-align:center;max-width:86%;transition:opacity .3s;pointer-events:none}
+.sheet .list div{padding:6px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;font-size:13px}
+label.tog{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
+label.tog input{width:22px;height:22px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hud"><span class="chip" id="gps">📍 定位中…</span><span class="chip" id="km">今日 0.00 km</span><span class="chip" id="dexc">圖鑑 0/0</span></div>
+<div class="chip" id="zonechip">🗺️ 尚未載入區域</div>
+<div id="fabs">
+  <button class="fab" id="fCenter" title="回到我的位置">🎯</button>
+  <button class="fab" id="fPins" title="顯示捕捉地點">📌</button>
+  <button class="fab" id="fWake" title="螢幕保持亮著">🔆</button>
+</div>
+
+<div class="panel hidden" id="pDex"><h2>📖 怪獸圖鑑</h2><div class="small" id="dexSum"></div><br><div class="grid" id="dexGrid"></div></div>
+<div class="panel hidden" id="pZone"><h2>👣 踩點紀錄</h2><div id="zoneList"></div></div>
+<div class="panel hidden" id="pSet"><h2>⚙️ 設定</h2>
+  <div class="card">
+    <label class="tog"><span>🕹️ 模擬模式<br><span class="small">點地圖就把自己移過去（測試用；走過的路也會算；範圍：原高雄市＋橋頭、梓官、岡山、路竹、阿蓮）</span></span><input type="checkbox" id="sSim"></label>
+  </div>
+  <div class="card"><div class="row"><span>總步行距離</span><b id="totKm">0 km</b></div><div class="row"><span>總捕捉次數</span><b id="totCatch">0</b></div></div>
+  <div class="card">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="bExport">💾 匯出備份</button>
+      <button class="btn ghost" id="bImport">📂 匯入備份</button>
+      <button class="btn red" id="bClear">🗑️ 清除全部</button>
+    </div>
+    <input type="file" id="fImport" accept=".json" class="hidden">
+    <p class="small">資料只存在這台手機的瀏覽器裡，換手機或清快取前記得匯出備份。</p>
+  </div>
+  <p class="small">地圖 © OpenStreetMap 貢獻者｜道路與里界資料：OpenStreetMap（ODbL）</p>
+</div>
+
+<div class="modal hidden" id="catch"><div class="cbox">
+  <div class="cname" id="cName"></div><div id="cRar"></div>
+  <div class="arena"><div class="ring" id="ring"></div><div class="mon" id="cMon"></div></div>
+  <div class="cmsg" id="cMsg">圈圈縮到最小時丟球，成功率最高！</div>
+  <div class="balls" id="cBalls"></div>
+  <div class="cbtns"><button class="btn ghost" id="cRun">🏃 離開</button><button class="btn" id="cThrow">⚪ 丟球！</button></div>
+</div></div>
+
+<div class="modal hidden" id="sheet"><div class="cbox sheet" style="text-align:left;max-height:80vh;overflow:auto">
+  <div id="sheetBody"></div><br><button class="btn ghost" style="width:100%" id="sheetClose">關閉</button>
+</div></div>
+
+<div id="toast" style="opacity:0"></div>
+
+<nav>
+  <button class="act" data-p="map"><b>🗺️</b>地圖</button>
+  <button data-p="pDex"><b>📖</b>圖鑑</button>
+  <button data-p="pZone"><b>👣</b>踩點</button>
+  <button data-p="pSet"><b>⚙️</b>設定</button>
+</nav>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const P='wg_';
+const LS={get(k,d){try{const v=localStorage.getItem(P+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(P+k,JSON.stringify(v))}catch(e){toast('儲存空間不足，請匯出備份')}}};
+
+/* ---------- 怪獸資料 ---------- */
+const RAR={1:{n:'普通',c:'#8d99ae',w:60,p:.8},2:{n:'少見',c:'#40916c',w:25,p:.6},3:{n:'稀有',c:'#3a86ff',w:10,p:.42},4:{n:'史詩',c:'#9d4edd',w:4,p:.26},5:{n:'傳說',c:'#f77f00',w:1,p:.13}};
+const SP=[
+ {id:1,e:'🐸',n:'泡泡蛙',r:1,d:'下過雨就跑出來，在水溝邊吹泡泡。'},
+ {id:2,e:'🐭',n:'圓滾鼠',r:1,d:'整天在巷子裡滾來滾去找零食。'},
+ {id:3,e:'🐛',n:'葉葉蟲',r:1,d:'住在行道樹上，吃得越多身體越綠。'},
+ {id:4,e:'🐦',n:'咕咕雀',r:1,d:'天一亮就在電線上開早會。'},
+ {id:5,e:'🐢',n:'小石龜',r:1,d:'走得很慢，但從來不迷路。'},
+ {id:6,e:'🐌',n:'慢慢蝸',r:1,d:'背著小房子，雨天限定出門。'},
+ {id:7,e:'🐇',n:'跳跳兔',r:1,d:'看到斑馬線就忍不住一格一格跳。'},
+ {id:8,e:'🐱',n:'巷口喵',r:1,d:'每條巷口都有一隻，好像在站崗。'},
+ {id:9,e:'🐝',n:'嗡嗡蜂',r:2,d:'白天才出現，最愛公園的花圃。',day:1},
+ {id:10,e:'🦔',n:'刺刺蝟',r:2,d:'害羞時會縮成一顆栗子。'},
+ {id:11,e:'🦗',n:'竹節蟋',r:2,d:'晚上的合唱團團長。'},
+ {id:12,e:'🐟',n:'水溝魚',r:2,d:'據說能在水溝裡逆流而上。'},
+ {id:13,e:'🦇',n:'夜夜蝠',r:2,d:'只在晚上出現，倒掛在招牌下面。',night:1},
+ {id:14,e:'🦊',n:'火尾狐',r:2,d:'尾巴尖端暖暖的，冬天特別受歡迎。'},
+ {id:15,e:'🦉',n:'貓頭鷹博士',r:3,d:'夜裡才出沒，什麼都知道一點。',night:1},
+ {id:16,e:'🦀',n:'鐵鉗蟹',r:3,d:'橫著走，所以總是走不完一條路。'},
+ {id:17,e:'🦎',n:'寶石蜥',r:3,d:'鱗片在陽光下會反射七彩光。'},
+ {id:18,e:'🐙',n:'墨墨章',r:3,d:'緊張時會噴出一團墨水然後消失。'},
+ {id:19,e:'🦋',n:'月光蝶',r:3,d:'翅膀會發出淡淡的月光。',night:1},
+ {id:20,e:'🐋',n:'雲端鯨',r:4,d:'在雲層裡游泳，偶爾降落到地面。'},
+ {id:21,e:'🦚',n:'孔雀王',r:4,d:'只在晴朗的白天開屏。',day:1},
+ {id:22,e:'🐲',n:'雷雲龍',r:4,d:'打雷就是牠在打噴嚏。'},
+ {id:23,e:'🦄',n:'星砂獨角獸',r:5,d:'走過的地方會留下閃閃的星砂。'},
+ {id:24,e:'🐉',n:'天空巨龍',r:5,d:'傳說只有走遍整個城市的人才見得到。'}
+];
+const SPM=Object.fromEntries(SP.map(s=>[s.id,s]));
+
+/* ---------- 工具 ---------- */
+function dist(a,b,c,d){const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r;const h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function hstr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let toastT;function toast(m,ms=1800){const t=$('#toast');t.innerHTML=m;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,ms)}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const fmtT=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+
+/* ---------- 狀態 ---------- */
+const settings=LS.get('set',{sim:false});
+let catches=LS.get('catches',[]);
+let gone=LS.get('gone',{});
+let stat=LS.get('stat',{day:today(),dkm:0,tkm:0});
+if(stat.day!==today()){stat.day=today();stat.dkm=0}
+let pos=LS.get('last',null), lastFix=null, follow=true;
+
+/* ---------- 地圖 ---------- */
+const start=pos?[pos.lat,pos.lng]:[22.6273,120.3014];
+const map=L.map('map',{zoomControl:false,preferCanvas:true}).setView(start,17);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const renderer=L.canvas({padding:.5});
+const roadLayer=L.layerGroup().addTo(map), monLayer=L.layerGroup().addTo(map), pinLayer=L.layerGroup();
+const meIcon=sim=>L.divIcon({className:'',html:`<div class="me ${sim?'sim':''}"></div>`,iconSize:[20,20],iconAnchor:[10,10]});
+const me=L.marker(start,{icon:meIcon(settings.sim),zIndexOffset:1000,interactive:false}).addTo(map);
+const accC=L.circle(start,{radius:0,color:'#1d4ed8',weight:1,fillOpacity:.08,interactive:false}).addTo(map);
+map.on('dragstart',()=>follow=false);
+
+/* ---------- 怪獸生成（同地點同時段固定） ---------- */
+const CELL=0.0015, WIN=10*60*1000, SEE=260, CATCH_R=40;
+function pickSpecies(r,night){
+  const pool=SP.filter(s=>!(s.night&&!night)&&!(s.day&&night));
+  const cnt={};pool.forEach(s=>cnt[s.r]=(cnt[s.r]||0)+1);
+  const ws=pool.map(s=>RAR[s.r].w/cnt[s.r]);const tot=ws.reduce((a,b)=>a+b,0);
+  let x=r()*tot;for(let i=0;i<pool.length;i++){x-=ws[i];if(x<=0)return pool[i].id}return pool[0].id;
+}
+function spawnsNear(lat,lng){
+  const w=Math.floor(Date.now()/WIN),cy=Math.floor(lat/CELL),cx=Math.floor(lng/CELL),out=[];
+  const h=new Date().getHours(),night=h>=18||h<6;
+  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+    const X=cx+dx,Y=cy+dy,r=rng(hstr(X+':'+Y+':'+w)),u=r(),n=u<.4?0:u<.85?1:2;
+    for(let i=0;i<n;i++){
+      const la=(Y+r())*CELL,ln=(X+r())*CELL,sp=pickSpecies(r,night),id=`${X}:${Y}:${w}:${i}`;
+      if(gone[id])continue;
+      const d=dist(lat,lng,la,ln);if(d<=SEE)out.push({id,lat:la,lng:ln,sp,d,w});
+    }
+  }
+  return out;
+}
+let monMarkers={};
+function refreshMons(){
+  if(!pos)return;
+  const list=spawnsNear(pos.lat,pos.lng),seen=new Set();
+  for(const m of list){
+    seen.add(m.id);const s=SPM[m.sp],near=m.d<=CATCH_R;
+    const html=`<div class="mk ${near?'':'far'}" style="border-color:${RAR[s.r].c}">${s.e}</div>`;
+    if(monMarkers[m.id]){monMarkers[m.id].setIcon(L.divIcon({className:'',html,iconSize:[40,40],iconAnchor:[20,20]}));monMarkers[m.id].m=m;continue}
+    const mk=L.marker([m.lat,m.lng],{icon:L.divIcon({className:'',html,iconSize:[40,40],iconAnchor:[20,20]})}).addTo(monLayer);
+    mk.m=m;mk.on('click',()=>{const mm=mk.m,d=dist(pos.lat,pos.lng,mm.lat,mm.lng);
+      if(d>CATCH_R)toast(`${SPM[mm.sp].e} 太遠了，再走近 ${Math.ceil(d-CATCH_R)} 公尺`);else openCatch(mm)});
+    monMarkers[m.id]=mk;
+  }
+  for(const id in monMarkers)if(!seen.has(id)){monLayer.removeLayer(monMarkers[id]);delete monMarkers[id]}
+}
+function pruneGone(){const w=Math.floor(Date.now()/WIN);for(const k in gone)if(gone[k]<w-1)delete gone[k];LS.set('gone',gone)}
+
+/* ---------- 捕捉 ---------- */
+let cur=null,balls=0,busy=false;
+function openCatch(m){
+  cur=m;balls=5;busy=false;const s=SPM[m.sp];
+  $('#cName').textContent=s.n;$('#cRar').innerHTML=`<span class="rar" style="background:${RAR[s.r].c}">${RAR[s.r].n}</span>`;
+  $('#cMon').textContent=s.e;$('#cMsg').textContent='圈圈縮到最小時丟球，成功率最高！';drawBalls();
+  $('#catch').classList.remove('hidden');
+}
+function drawBalls(){$('#cBalls').textContent='⚪'.repeat(balls)+'▫️'.repeat(5-balls)}
+function closeCatch(){$('#catch').classList.add('hidden');cur=null}
+$('#cRun').onclick=closeCatch;
+$('#cThrow').onclick=()=>{
+  if(!cur||busy||balls<=0)return;busy=true;balls--;drawBalls();
+  const sc=$('#ring').getBoundingClientRect().width/170;
+  let mul,txt;if(sc<.55){mul=1.6;txt='✨ 完美！'}else if(sc<.85){mul=1.15;txt='👍 不錯！'}else{mul=.7;txt='😅 普通…'}
+  const s=SPM[cur.sp],ok=Math.random()<Math.min(.97,RAR[s.r].p*mul);
+  $('#cMsg').textContent=txt;const mon=$('#cMon');mon.classList.remove('shake');void mon.offsetWidth;mon.classList.add('shake');
+  setTimeout(()=>{
+    if(ok){
+      const isNew=!catches.some(c=>c.s===s.id);
+      catches.push({s:s.id,t:Date.now(),la:+cur.lat.toFixed(6),ln:+cur.lng.toFixed(6)});LS.set('catches',catches);
+      gone[cur.id]=cur.w;LS.set('gone',gone);
+      $('#cMsg').textContent=`🎉 抓到 ${s.n} 了！${isNew?'（新發現！）':''}`;
+      setTimeout(()=>{closeCatch();refreshMons();updateHud();drawPins();if(isNew)toast(`📖 圖鑑新增：${s.e} ${s.n}`)},1100);
+    }else{
+      const flee=Math.random()<(s.r>=3?.25:.15);
+      if(flee||balls<=0){gone[cur.id]=cur.w;LS.set('gone',gone);$('#cMsg').textContent=`💨 ${s.n} 逃走了…`;setTimeout(()=>{closeCatch();refreshMons()},1100)}
+      else{$('#cMsg').textContent=txt+' 牠掙脫了，再試一次！';busy=false}
+    }
+  },800);
+};
+
+/* ---------- 道路 / 區域（行政區 → 里，資料預先整理在 data/） ---------- */
+const R_VISIT=25, BK=0.0004;
+let DIST=[];            // index.json：各區名稱、範圍、取樣點總數、邊界
+const dists={};         // 已載入的區：{id,name,bb,vills,ways,idx,vis,total,gLayer,vLayer}
+const dloading={};
+function inRing(lat,lng,r){let ins=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const yi=r[i][0],xi=r[i][1],yj=r[j][0],xj=r[j][1];if((yi>lat)!==(yj>lat)&&lng<(xj-xi)*(lat-yi)/(yj-yi)+xi)ins=!ins}return ins}
+function inPoly(lat,lng,rings,bb){if(lat<bb[0]||lat>bb[2]||lng<bb[1]||lng>bb[3])return false;let c=0;for(const r of rings)if(inRing(lat,lng,r))c++;return c%2===1}
+function distAt(lat,lng){return DIST.find(d=>inPoly(lat,lng,d.rings,d.bb))}
+function villAt(d,lat,lng){if(!d||!d.vills)return -1;return d.vills.findIndex(v=>inPoly(lat,lng,v.rings,v.bb))}
+const borderLayer=L.layerGroup().addTo(map);
+async function loadIndex(){
+  try{DIST=await (await fetch('data/index.json')).json()}catch(e){toast('⚠️ 區域資料讀取失敗');DIST=[]}
+  for(const d of DIST)for(const r of d.rings)L.polyline([...r,r[0]],{color:'#e85d04',weight:2,opacity:.7,dashArray:'8 6',renderer,interactive:false}).addTo(borderLayer);
+}
+async function loadDist(id){
+  if(dists[id])return dists[id];if(dloading[id])return dloading[id];
+  dloading[id]=(async()=>{
+    const d=await (await fetch(`data/d_${id}.json`)).json();
+    d.idx=new Map();d.total=0;d.vis=new Set(LS.get('v_'+id,[]));
+    d.vtot=d.vills.map(()=>0);
+    for(const w of d.ways)w.s.forEach((seg,si)=>seg.forEach((p,pi)=>{
+      d.total++;if(p[2]>=0)d.vtot[p[2]]++;
+      const bk=Math.floor(p[0]/BK)+','+Math.floor(p[1]/BK);if(!d.idx.has(bk))d.idx.set(bk,[]);d.idx.get(bk).push([w,si,pi]);
+    }));
+    d.gLayer=L.layerGroup().addTo(roadLayer);d.vLayer=L.layerGroup().addTo(roadLayer);
+    for(const w of d.ways)for(const seg of w.s)if(seg.length>1)L.polyline(seg.map(p=>[p[0],p[1]]),{color:'#4361ee',weight:3,opacity:.4,renderer,interactive:false}).addTo(d.gLayer);
+    for(const v of d.vills)for(const r of v.rings)L.polyline([...r,r[0]],{color:'#9d4edd',weight:1,opacity:.35,dashArray:'3 5',renderer,interactive:false}).addTo(d.gLayer);
+    dists[id]=d;drawVisited(d);
+    if(pos)markNear(pos.lat,pos.lng);updateZoneChip();
+    return d;
+  })();
+  try{return await dloading[id]}catch(e){toast('⚠️ 道路資料讀取失敗');delete dloading[id];return null}
+}
+function drawVisited(d){
+  d.vLayer.clearLayers();
+  for(const w of d.ways)w.s.forEach((seg,si)=>{
+    let run=[];const flush=()=>{
+      if(run.length>1)L.polyline(run,{color:'#2dc653',weight:6,opacity:.9,renderer,interactive:false}).addTo(d.vLayer);
+      else if(run.length===1)L.circleMarker(run[0],{radius:3,stroke:false,fillColor:'#2dc653',fillOpacity:1,renderer,interactive:false}).addTo(d.vLayer);
+      run=[]};
+    seg.forEach((p,pi)=>{if(d.vis.has(w.id+'.'+si+'.'+pi))run.push([p[0],p[1]]);else flush()});flush();
+  });
+}
+const dirty=new Set();let saveT=null;
+function markNear(lat,lng){
+  if(lat==null)return;
+  for(const id in dists){
+    const d=dists[id],bb=d.bb;
+    if(lat<bb[0]-.0005||lat>bb[2]+.0005||lng<bb[1]-.0005||lng>bb[3]+.0005)continue;
+    const by=Math.floor(lat/BK),bx=Math.floor(lng/BK);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const Lst=d.idx.get((by+i)+','+(bx+j));if(!Lst)continue;
+      for(const [w,si,pi] of Lst){const key=w.id+'.'+si+'.'+pi;if(d.vis.has(key))continue;const p=w.s[si][pi];
+        if(dist(lat,lng,p[0],p[1])<=R_VISIT){d.vis.add(key);dirty.add(id)}}
+    }
+  }
+  if(dirty.size&&!saveT)saveT=setTimeout(flushDirty,1500);
+}
+function flushDirty(){saveT=null;for(const id of dirty){const d=dists[id];LS.set('v_'+id,[...d.vis]);drawVisited(d)}dirty.clear();updateZoneChip()}
+function walkLine(a,b){const d=dist(a.lat,a.lng,b.lat,b.lng),n=Math.max(1,Math.ceil(d/10));for(let i=1;i<=n;i++)markNear(a.lat+(b.lat-a.lat)*i/n,a.lng+(b.lng-a.lng)*i/n)}
+function distPct(di){const v=(dists[di.id]?dists[di.id].vis.size:LS.get('v_'+di.id,[]).length);return di.pts?v/di.pts*100:0}
+function villStats(d){
+  const v=d.vills.map(()=>0);
+  for(const w of d.ways)w.s.forEach((seg,si)=>seg.forEach((p,pi)=>{if(p[2]>=0&&d.vis.has(w.id+'.'+si+'.'+pi))v[p[2]]++}));
+  return d.vills.map((x,i)=>({i,n:x.n,tot:d.vtot[i],v:v[i],p:d.vtot[i]?v[i]/d.vtot[i]*100:0}));
+}
+let chipT=0;
+function updateZoneChip(){
+  if(!pos||!DIST.length)return;
+  const di=distAt(pos.lat,pos.lng);
+  if(!di){$('#zonechip').textContent='🗺️ 不在踩點範圍內';return}
+  const d=dists[di.id];
+  if(!d){$('#zonechip').textContent=`🗺️ ${di.name}｜載入中…`;loadDist(di.id);return}
+  const vi=villAt(d,pos.lat,pos.lng);let vtxt='';
+  if(vi>=0){let v=0;for(const w of d.ways)w.s.forEach((seg,si)=>seg.forEach((p,pi)=>{if(p[2]===vi&&d.vis.has(w.id+'.'+si+'.'+pi))v++}));vtxt=` ${d.vills[vi].n} ${(d.vtot[vi]?v/d.vtot[vi]*100:0).toFixed(1)}%｜`}
+  $('#zonechip').textContent=`🗺️ ${di.name}${vtxt?' ·'+vtxt:'｜'}全區 ${distPct(di).toFixed(1)}%`;
+}
+
+/* ---------- 位置更新 ---------- */
+function onPos(lat,lng,acc,sim){
+  const now=Date.now();pos={lat,lng};LS.set('last',pos);
+  me.setLatLng([lat,lng]);accC.setLatLng([lat,lng]).setRadius(sim?0:acc);
+  $('#gps').textContent=sim?'🕹️ 模擬中':`📍 誤差 ${Math.round(acc)}m`;
+  if(acc<=40){
+    if(lastFix){
+      const d=dist(lastFix.lat,lastFix.lng,lat,lng),dt=(now-lastFix.t)/1000;
+      const okMove=sim?d<=600:(d>=3&&d/Math.max(dt,1)<=8);
+      if(okMove){walkLine(lastFix,pos);if(!sim){stat.dkm+=d/1000;stat.tkm+=d/1000;if(stat.day!==today()){stat.day=today();stat.dkm=d/1000}LS.set('stat',stat)}}
+      if(okMove||sim||d>=3)lastFix={lat,lng,t:now};
+    }else{lastFix={lat,lng,t:now};markNear(lat,lng)}
+  }
+  if(follow)map.panTo([lat,lng],{animate:true});
+  refreshMons();updateHud();updateZoneChip();
+}
+let watchId=null;
+function startGPS(){
+  if(!navigator.geolocation){$('#gps').textContent='📍 不支援定位';return}
+  watchId=navigator.geolocation.watchPosition(
+    p=>{if(!settings.sim)onPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy,false)},
+    e=>{if(!settings.sim)$('#gps').textContent='📍 定位失敗'+(e.code===1?'（沒有權限）':'')},
+    {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+map.on('click',e=>{if(settings.sim){follow=true;onPos(e.latlng.lat,e.latlng.lng,5,true)}});
+
+/* ---------- HUD / 按鈕 ---------- */
+function updateHud(){
+  const got=new Set(catches.map(c=>c.s));
+  $('#dexc').textContent=`圖鑑 ${got.size}/${SP.length}`;
+  $('#km').textContent=`今日 ${stat.dkm.toFixed(2)} km`;
+}
+$('#fCenter').onclick=()=>{follow=true;if(pos)map.setView([pos.lat,pos.lng],Math.max(map.getZoom(),17))};
+let pinsOn=false;
+function drawPins(){pinLayer.clearLayers();if(!pinsOn)return;for(const c of catches){const s=SPM[c.s];L.marker([c.la,c.ln],{icon:L.divIcon({className:'',html:`<div class="pin">${s.e}</div>`,iconSize:[24,24],iconAnchor:[12,12]})}).bindPopup(`${s.n}<br>${fmtT(c.t)}`).addTo(pinLayer)}}
+$('#fPins').onclick=()=>{pinsOn=!pinsOn;$('#fPins').classList.toggle('on',pinsOn);if(pinsOn){pinLayer.addTo(map);drawPins()}else map.removeLayer(pinLayer)};
+let wake=null;
+$('#fWake').onclick=async()=>{
+  if(wake){wake.release();wake=null;$('#fWake').classList.remove('on');toast('螢幕可自動關閉');return}
+  try{wake=await navigator.wakeLock.request('screen');$('#fWake').classList.add('on');toast('🔆 螢幕保持亮著');wake.addEventListener('release',()=>{wake=null;$('#fWake').classList.remove('on')})}
+  catch(e){toast('這個瀏覽器不支援保持亮螢幕')}
+};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshMons();if($('#fWake').classList.contains('on')&&!wake)$('#fWake').click()}});
+
+/* ---------- 分頁 ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('act',x===b));
+  ['pDex','pZone','pSet'].forEach(p=>$('#'+p).classList.toggle('hidden',p!==b.dataset.p));
+  if(b.dataset.p==='pDex')renderDex();if(b.dataset.p==='pZone')renderZones();if(b.dataset.p==='pSet')renderSet();
+  if(b.dataset.p==='map')setTimeout(()=>map.invalidateSize(),50);
+});
+function goMap(){document.querySelector('nav button[data-p="map"]').click()}
+
+function renderDex(){
+  const cnt={};catches.forEach(c=>cnt[c.s]=(cnt[c.s]||0)+1);
+  const got=Object.keys(cnt).length;
+  $('#dexSum').textContent=`已發現 ${got} / ${SP.length} 種，共捕捉 ${catches.length} 次`;
+  $('#dexGrid').innerHTML=SP.map(s=>cnt[s.id]
+    ?`<div class="dex" style="border-top-color:${RAR[s.r].c}" data-id="${s.id}"><div class="e">${s.e}</div><div class="n">${s.n}</div><div class="c">×${cnt[s.id]}｜${RAR[s.r].n}</div></div>`
+    :`<div class="dex unk"><div class="e">${s.e}</div><div class="n">???</div><div class="c">No.${String(s.id).padStart(2,'0')}</div></div>`).join('');
+  document.querySelectorAll('.dex[data-id]').forEach(d=>d.onclick=()=>showSpecies(+d.dataset.id));
+}
+function showSpecies(id){
+  const s=SPM[id],list=catches.map((c,i)=>({...c,i})).filter(c=>c.s===id).reverse();
+  $('#sheetBody').innerHTML=`<div style="text-align:center"><div style="font-size:70px">${s.e}</div><div class="cname">${s.n}</div><span class="rar" style="background:${RAR[s.r].c}">${RAR[s.r].n}</span>${s.night?' 🌙夜行':''}${s.day?' ☀️日行':''}<p>${s.d}</p></div>
+  <b>捕捉紀錄（${list.length}）</b><div class="list">${list.map(c=>`<div><span>${fmtT(c.t)}</span><button class="btn ghost" data-la="${c.la}" data-ln="${c.ln}">📍 地圖</button></div>`).join('')}</div>`;
+  $('#sheet').classList.remove('hidden');
+  $('#sheetBody').querySelectorAll('button[data-la]').forEach(b=>b.onclick=()=>{
+    $('#sheet').classList.add('hidden');goMap();follow=false;
+    setTimeout(()=>{map.setView([+b.dataset.la,+b.dataset.ln],18);L.popup().setLatLng([+b.dataset.la,+b.dataset.ln]).setContent(`${s.e} ${s.n} 在這裡被抓到`).openOn(map)},120);
+  });
+}
+$('#sheetClose').onclick=()=>$('#sheet').classList.add('hidden');
+
+function renderZones(){
+  if(!DIST.length){$('#zoneList').innerHTML='<div class="card">區域資料還沒讀到，請稍後再開。</div>';return}
+  const arr=DIST.map(di=>({di,p:distPct(di)})).sort((a,b)=>b.p-a.p||a.di.name.localeCompare(b.di.name));
+  const all=DIST.reduce((s,d)=>s+d.pts,0),walked=DIST.reduce((s,d)=>s+distPct(d)*d.pts/100,0);
+  $('#zoneList').innerHTML=`<div class="card"><div class="row"><b>全部 ${DIST.length} 區</b><b>${(walked/all*100).toFixed(2)}%</b></div><div class="bar"><i style="width:${walked/all*100}%"></i></div><div class="small">道路約每 20 公尺一個點，走到 25 公尺內就算走過</div></div>`+
+  arr.map(({di,p})=>`<div class="card"><div class="row"><b>${di.name}</b><b>${p.toFixed(1)}%</b></div>
+    <div class="bar"><i style="width:${p}%"></i></div>
+    <div class="row small"><span>道路取樣點 ${di.pts.toLocaleString()}</span>
+    <span><button class="btn ghost" data-go="${di.id}">📍</button> <button class="btn ghost" data-tg="${di.id}">各里 ▾</button></span></div>
+    <div class="roads hidden" id="vl_${di.id}"></div></div>`).join('');
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const di=DIST.find(d=>d.id==b.dataset.go);goMap();follow=false;loadDist(di.id);setTimeout(()=>map.fitBounds([[di.bb[0],di.bb[1]],[di.bb[2],di.bb[3]]]),120)});
+  document.querySelectorAll('[data-tg]').forEach(b=>b.onclick=async()=>{
+    const box=$('#vl_'+b.dataset.tg);if(!box.classList.contains('hidden')){box.classList.add('hidden');return}
+    box.classList.remove('hidden');box.innerHTML='<div>讀取中…</div>';
+    const d=await loadDist(+b.dataset.tg);if(!d){box.innerHTML='<div>讀取失敗</div>';return}
+    const vs=villStats(d).filter(v=>v.tot).sort((a,b)=>b.p-a.p||a.n.localeCompare(b.n));
+    const done=vs.filter(v=>v.p>=90).length;
+    box.innerHTML=`<div class="small">完成的里 ${done} / ${vs.length}（走過九成以上）</div>`+vs.map(v=>`<div data-v="${v.i}" style="cursor:pointer"><span>${v.p>=90?'✅':v.p>0?'🟡':'⬜'} ${v.n}</span><span>${v.p.toFixed(0)}% ›</span></div>`).join('');
+    box.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>showVill(d,+x.dataset.v));
+  });
+}
+function showVill(d,vi){
+  const roads={};
+  for(const w of d.ways)w.s.forEach((seg,si)=>seg.forEach((p,pi)=>{if(p[2]!==vi)return;const n=w.n||'（無名巷道）';roads[n]=roads[n]||{t:0,v:0};roads[n].t++;if(d.vis.has(w.id+'.'+si+'.'+pi))roads[n].v++}));
+  const arr=Object.entries(roads).map(([n,r])=>({n,p:r.v/r.t*100})).sort((a,b)=>b.p-a.p||a.n.localeCompare(b.n));
+  const v=d.vills[vi],done=arr.filter(r=>r.p>=90).length;
+  $('#sheetBody').innerHTML=`<div class="cname">${d.name} ${v.n}</div><div class="small">完成道路 ${done} / ${arr.length}</div>
+    <div class="list">${arr.map(r=>`<div><span>${r.p>=90?'✅':r.p>0?'🟡':'⬜'} ${r.n}</span><span>${r.p.toFixed(0)}%</span></div>`).join('')}</div>
+    <br><button class="btn" id="vGo" style="width:100%">📍 在地圖上看這個里</button>`;
+  $('#sheet').classList.remove('hidden');
+  $('#vGo').onclick=()=>{$('#sheet').classList.add('hidden');goMap();follow=false;const b=v.bb;setTimeout(()=>{map.fitBounds([[b[0],b[1]],[b[2],b[3]]]);
+    const hl=L.layerGroup().addTo(map);for(const r of v.rings)L.polygon(r,{color:'#9d4edd',weight:3,fillOpacity:.08,interactive:false}).addTo(hl);setTimeout(()=>map.removeLayer(hl),6000)},120)};
+}
+
+/* ---------- 設定 ---------- */
+function renderSet(){
+  $('#sSim').checked=settings.sim;
+  $('#totKm').textContent=stat.tkm.toFixed(2)+' km';$('#totCatch').textContent=catches.length;
+}
+$('#sSim').onchange=e=>{settings.sim=e.target.checked;LS.set('set',settings);me.setIcon(meIcon(settings.sim));lastFix=null;
+  toast(settings.sim?'🕹️ 模擬模式：點地圖移動':'📍 改回真實定位');$('#gps').textContent=settings.sim?'🕹️ 模擬中':'📍 定位中…'};
+$('#bExport').onclick=()=>{
+  const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P))data[k]=localStorage.getItem(k)}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download=`散步怪獸備份_${today()}.json`;a.click();
+};
+$('#bImport').onclick=()=>$('#fImport').click();
+$('#fImport').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const data=JSON.parse(await f.text());for(const k in data)if(k.startsWith(P))localStorage.setItem(k,data[k]);toast('✅ 匯入完成，重新整理中…');setTimeout(()=>location.reload(),900)}
+  catch(err){toast('⚠️ 檔案格式不對')}
+};
+$('#bClear').onclick=async()=>{
+  if(!confirm('確定清除所有捕捉、踩點、距離紀錄？（無法復原）'))return;
+  Object.keys(localStorage).filter(k=>k.startsWith(P)).forEach(k=>localStorage.removeItem(k));
+  location.reload();
+};
+
+/* ---------- 啟動 ---------- */
+(async()=>{
+  pruneGone();updateHud();await loadIndex();
+  if(pos){refreshMons();updateZoneChip()}
+  if(settings.sim){$('#gps').textContent='🕹️ 模擬中';if(pos)onPos(pos.lat,pos.lng,5,true)}
+  startGPS();
+  setInterval(()=>{refreshMons();pruneGone()},30000);
+})();
+</script>
+</body>
+</html>
